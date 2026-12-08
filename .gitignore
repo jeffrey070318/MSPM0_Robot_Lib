@@ -1,0 +1,9 @@
+build/
+build-host-tests/
+__pycache__/
+*.pyc
+*.o
+*.elf
+*.hex
+*.bin
+*.map
