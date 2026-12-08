@@ -107,6 +107,8 @@ BSP_Status_e GraySensor_Update(GraySensor_Device_t *dev)
     if (next.active_count > 0U) {
         next.offset /= (float) next.active_count;
     }
+    next.line_lost = (next.active_count == 0U);
+    next.all_active = (next.active_count == GRAY_SENSOR_CHANNEL_COUNT);
     dev->sample = next;
     return BSP_OK;
 }

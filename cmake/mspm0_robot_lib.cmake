@@ -347,14 +347,19 @@ function(mspm0_add_robot_firmware)
             USES_TERMINAL)
         add_custom_target(flash
             COMMAND "${OPENOCD_EXE}" ${_ocd_s} -f "${_ocd_dap}"
-                -c "init" -c "reset init"
-                -c "flash write_image erase $<TARGET_FILE:${ARG_TARGET}.elf>"
-                -c "verify_image $<TARGET_FILE:${ARG_TARGET}.elf>"
-                -c "reset run" -c "shutdown"
-            DEPENDS ${ARG_TARGET}.elf USES_TERMINAL)
+                -c "program $<TARGET_FILE:${ARG_TARGET}.elf> verify reset exit"
+            DEPENDS ${ARG_TARGET}.elf USES_TERMINAL
+            COMMENT "Fast-flashing ${MSPM0_DEVICE} via CMSIS-DAP")
         add_custom_target(erase
-            COMMAND "${OPENOCD_EXE}" ${_ocd_s} -f "${_ocd_dap}" -c "init" -c "mspm0_mass_erase" -c "shutdown"
-            USES_TERMINAL)
+            COMMAND "${OPENOCD_EXE}" ${_ocd_s} -f "${_ocd_dap}"
+                -c "init" -c "mspm0_mass_erase" -c "shutdown"
+            USES_TERMINAL
+            COMMENT "Mass erasing ${MSPM0_DEVICE} via CMSIS-DAP")
+        add_custom_target(recover
+            COMMAND "${OPENOCD_EXE}" ${_ocd_s} -f "${_ocd_dap}"
+                -c "init" -c "mspm0_factory_reset" -c "shutdown"
+            USES_TERMINAL
+            COMMENT "Factory-resetting locked ${MSPM0_DEVICE} via DSSM (requires NRST)")
         add_custom_target(flash-xds110
             COMMAND "${OPENOCD_EXE}" ${_ocd_s} -f "${_ocd_xds}"
                 -c "program $<TARGET_FILE:${ARG_TARGET}.elf> verify reset exit"

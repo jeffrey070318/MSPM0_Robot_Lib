@@ -656,19 +656,34 @@ static void SYSCFG_DL_SYSCTL_init(void)
     DL_SYSCTL_setFlashWaitState(DL_SYSCTL_FLASH_WAIT_STATE_2);
     DL_SYSCTL_setSYSOSCFreq(DL_SYSCTL_SYSOSC_FREQ_BASE);
     DL_SYSCTL_configSYSPLL((DL_SYSCTL_SYSPLLConfig *) &g_syspll_cfg);
-    while (!SysctlVerifyPll()) {
+
+    /* 有界重试防锁死：若 PLL 异常无法锁定，回落 32 MHz SYSOSC 保证 SWD 随时可连。 */
+    bool pll_locked = false;
+    for (uint8_t attempt = 0U; attempt < 8U; ++attempt) {
+        if (SysctlVerifyPll()) {
+            pll_locked = true;
+            break;
+        }
         DL_SYSCTL_disableSYSPLL();
         DL_SYSCTL_enableSYSPLL();
-        while ((DL_SYSCTL_getClockStatus() & SYSCTL_CLKSTATUS_SYSPLLGOOD_MASK) !=
-               DL_SYSCTL_CLK_STATUS_SYSPLL_GOOD) {
+        uint32_t wait = 0U;
+        while (((DL_SYSCTL_getClockStatus() & SYSCTL_CLKSTATUS_SYSPLLGOOD_MASK) !=
+                DL_SYSCTL_CLK_STATUS_SYSPLL_GOOD) && (wait++ < 100000U)) {
         }
     }
+    if (!pll_locked) {
+        DL_SYSCTL_disableSYSPLL();
+        return;
+    }
+
     DL_SYSCTL_setULPCLKDivider(DL_SYSCTL_ULPCLK_DIV_2);
     DL_SYSCTL_setMCLKSource(SYSOSC, HSCLK, DL_SYSCTL_HSCLK_SOURCE_SYSPLL);
     const uint32_t ready_mask = DL_SYSCTL_CLK_STATUS_SYSPLL_GOOD |
                                 DL_SYSCTL_CLK_STATUS_HSCLK_GOOD |
                                 DL_SYSCTL_CLK_STATUS_LFOSC_GOOD;
-    while ((DL_SYSCTL_getClockStatus() & ready_mask) != ready_mask) {
+    uint32_t clk_wait = 0U;
+    while (((DL_SYSCTL_getClockStatus() & ready_mask) != ready_mask) &&
+           (clk_wait++ < 100000U)) {
     }
 }"""
     else:
@@ -715,9 +730,19 @@ static void SYSCFG_DL_SYSCTL_init(void)
     ]
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "ti_msp_dl_config.h").write_text("\n".join(h_lines), encoding="utf-8")
-    (out_dir / "ti_msp_dl_config.c").write_text("\n".join(c_lines), encoding="utf-8")
-    print(f"[board_gen] Generated {mcu} ({cpu_mhz} MHz) config -> {out_dir}")
+    h_text = "\n".join(h_lines)
+    c_text = "\n".join(c_lines)
+    h_path = out_dir / "ti_msp_dl_config.h"
+    c_path = out_dir / "ti_msp_dl_config.c"
+    changed = False
+    if not h_path.exists() or h_path.read_text(encoding="utf-8") != h_text:
+        h_path.write_text(h_text, encoding="utf-8")
+        changed = True
+    if not c_path.exists() or c_path.read_text(encoding="utf-8") != c_text:
+        c_path.write_text(c_text, encoding="utf-8")
+        changed = True
+    status = "Generated" if changed else "Up-to-date"
+    print(f"[board_gen] {status} {mcu} ({cpu_mhz} MHz) config -> {out_dir}")
 
 
 def main() -> None:

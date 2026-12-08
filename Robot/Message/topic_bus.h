@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define TOPIC_BUS_MAX_PAYLOAD_SIZE 96U
+#define TOPIC_BUS_MAX_PAYLOAD_SIZE 64U
 #define TOPIC_BUS_MAX_SUBSCRIBERS  16U
 
 typedef enum {

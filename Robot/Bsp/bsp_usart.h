@@ -8,9 +8,9 @@
 #include "bsp_board.h"
 #include "bsp_usart_state.h"
 
-#define BSP_USART_RX_DMA_CHUNK   64U
-#define BSP_USART_RX_RING_SIZE   256U
-#define BSP_USART_TX_BUF_SIZE    128U
+#define BSP_USART_RX_DMA_CHUNK   32U
+#define BSP_USART_RX_RING_SIZE   128U
+#define BSP_USART_TX_BUF_SIZE    96U
 #define BSP_USART_BLOCK_TIMEOUT_US 20000U
 
 typedef enum {

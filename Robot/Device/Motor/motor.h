@@ -28,6 +28,8 @@ typedef struct {
     float target_counts_s;
     float measured_counts_s;
     float control_output;
+    float stall_timer_s; /* 持续高出力低速累计时间（s） */
+    bool stalled;        /* 堵转告警标志，由上层决定降级策略 */
     bool enabled;
     bool initialized;
 } Motor_Device_t;

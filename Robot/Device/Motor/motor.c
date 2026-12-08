@@ -97,6 +97,10 @@ void Motor_SetTargetSpeed(Motor_Device_t *motor, float counts_per_second)
         : 0.0f;
 }
 
+#define MOTOR_STALL_OUTPUT_MIN 0.55f
+#define MOTOR_STALL_SPEED_MAX  15.0f
+#define MOTOR_STALL_TIME_S     0.60f
+
 bool Motor_Update(Motor_Device_t *motor, float dt_s)
 {
     if ((motor == NULL) || !motor->initialized || (motor->encoder == NULL)) {
@@ -106,6 +110,8 @@ bool Motor_Update(Motor_Device_t *motor, float dt_s)
     int16_t delta = BSP_Encoder_SampleDelta(motor->encoder);
     if (!(dt_s > 0.0f)) {
         motor->control_output = 0.0f;
+        motor->stall_timer_s = 0.0f;
+        motor->stalled = false;
         PID_Reset(&motor->speed_pid);
         MotorDriver_Stop(&motor->driver);
         return false;
@@ -114,6 +120,8 @@ bool Motor_Update(Motor_Device_t *motor, float dt_s)
     motor->measured_counts_s = (float) delta / dt_s;
     if (!motor->enabled) {
         motor->control_output = 0.0f;
+        motor->stall_timer_s = 0.0f;
+        motor->stalled = false;
         MotorDriver_Stop(&motor->driver);
         return true;
     }
@@ -125,6 +133,18 @@ bool Motor_Update(Motor_Device_t *motor, float dt_s)
         MotorDriver_SetOutput(&motor->driver, motor->control_output);
     } else {
         MotorDriver_SetOutput(&motor->driver, motor->control_output);
+    }
+
+    /* 轻量堵转检测：高占空比但编码器几乎静止持续超时，仅置标志不武断锁死。 */
+    if ((UL_Abs(motor->control_output) >= MOTOR_STALL_OUTPUT_MIN) &&
+        (UL_Abs(motor->measured_counts_s) <= MOTOR_STALL_SPEED_MAX)) {
+        motor->stall_timer_s += dt_s;
+        if (motor->stall_timer_s >= MOTOR_STALL_TIME_S) {
+            motor->stalled = true;
+        }
+    } else {
+        motor->stall_timer_s = 0.0f;
+        motor->stalled = false;
     }
     return true;
 }

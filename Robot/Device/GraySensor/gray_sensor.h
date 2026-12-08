@@ -28,6 +28,8 @@ typedef struct {
     uint8_t raw_bits;
     uint8_t active_count;
     float offset; /* 归一化横向偏差 [-0.70, +0.70]，左负右正 */
+    bool line_lost;
+    bool all_active;
     uint8_t channel[GRAY_SENSOR_CHANNEL_COUNT];
 } GraySensor_Sample_t;
 
